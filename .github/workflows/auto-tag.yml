@@ -1,0 +1,50 @@
+name: auto-tag
+
+# Tags a new version when main bumps wails.json, then dispatches release.yml
+# on that tag. A tag pushed with GITHUB_TOKEN does not start workflows, so the
+# dispatch is explicit.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag the new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*"productVersion": *"\([^"]*\)".*/\1/p' wails.json)
+          if [ -z "$version" ]; then
+            echo "::error::wails.json has no productVersion"
+            exit 1
+          fi
+          tag="v$version"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "Tag $tag already exists; nothing to release."
+            exit 0
+          fi
+          # Do not tag a version whose metadata or changelog is not ready.
+          if ! scripts/check-release.sh "$version"; then
+            echo "::warning::Skipping $tag: version metadata or changelog not ready"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "Davish $tag"
+          git push origin "$tag"
+          gh workflow run release.yml --ref "$tag"
