@@ -28,8 +28,10 @@ import (
 )
 
 // PublicKey verifies SHA256SUMS.txt.sig; its private half signs releases
-// in release.yml (secret DAVISH_UPDATE_KEY, made with cmd/updatesign).
-const PublicKey = "pjkeB7e2+bbOttNEP7rtbgNYrx012GcsZ/P/ytcnZSo="
+// in release.yml (environment secret DAVISH_UPDATE_KEY, made with
+// cmd/updatesign). Generated for this fork; releases signed with another
+// key will not verify here.
+const PublicKey = "T/XNc4ydMwrm0pq5+EasSfAM4gMK3nFm9zbjB04Q5C4="
 
 const (
 	sumsName = "SHA256SUMS.txt"
