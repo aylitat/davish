@@ -1,11 +1,13 @@
 name: release
 
-# Pushing a tag like v1.0.0 builds Davish for macOS, Windows and Linux and
+# Pushing a tag like v1.0.0, or auto-tag.yml dispatching this workflow when
+# main bumps wails.json, builds Davish for macOS, Windows and Linux and
 # publishes a GitHub release with the notes of that version from
 # CHANGELOG.md. Uses the gh CLI that GitHub runners ship with.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
