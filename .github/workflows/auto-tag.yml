@@ -1,17 +1,15 @@
 name: auto-tag
 
-# Tags a new version when main bumps wails.json, then dispatches release.yml
-# on that tag. A tag pushed with GITHUB_TOKEN does not start workflows, so the
-# dispatch is explicit; the tag is made through the Git References API because
-# a git push by a GitHub App is refused when the commit touches workflow files.
+# Tags a new version when main bumps wails.json, using RELEASE_TOKEN (a user
+# token) so the tag push triggers release.yml. GITHUB_TOKEN cannot push a tag
+# whose commit touches workflow files, nor create refs through the REST API.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 concurrency:
   group: auto-tag
@@ -23,18 +21,25 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
 
       - name: Tag the new version
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::secret RELEASE_TOKEN is required to push release tags"
+            exit 1
+          fi
           version=$(sed -n 's/.*"productVersion": *"\([^"]*\)".*/\1/p' wails.json)
           if [ -z "$version" ]; then
             echo "::error::wails.json has no productVersion"
             exit 1
           fi
           tag="v$version"
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             echo "Tag $tag already exists; nothing to release."
             exit 0
           fi
@@ -43,6 +48,7 @@ jobs:
             echo "::warning::Skipping $tag: version metadata or changelog not ready"
             exit 0
           fi
-          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
-            -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" >/dev/null
-          gh workflow run release.yml --ref "$tag"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "Davish $tag"
+          git push origin "$tag"
